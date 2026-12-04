@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart'; //подключение библиотеки Flutter Material (позволяет использовать эл-ты интерфейса)
-import 'package:shared_preferences/shared_preferences.dart'; //новая библиотека для сохранения данных
-import 'dart:convert'; //новая библиотека для преобразования данных в текст и обратно
-import 'dart:math' as math; //новая библиотека для математических расчётов диаграммы
+import 'package:shared_preferences/shared_preferences.dart'; //библиотека для сохранения данных
+import 'dart:convert'; //библиотека для преобразования данных в текст и обратно
+import 'dart:math' as math; //библиотека для математических расчётов диаграммы
 
 void main() { //точка входа в приложение: создаёт и запускает корневой виджет MyApp
   runApp(const MyApp()); //запуск приложения
@@ -42,7 +42,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
   List<String> expenses = []; //список в котором хранятся названия расходов и их суммы
 
-  //новый список: хранит отдельно название и сумму каждого расхода для построения диаграммы
+  //список: хранит отдельно название и сумму каждого расхода для построения диаграммы
   List<Map<String, dynamic>> expenseDetails = [];
 
   //цвета для разных категорий расходов на диаграмме
@@ -63,7 +63,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     loadData(); //при запуске приложения загружает ранее сохранённые данные
   }
 
-  //новый метод: сохраняет доход и все расходы в памяти устройства
+  //метод: сохраняет доход и все расходы в памяти устройства
   Future<void> saveData() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -71,7 +71,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     await prefs.setString('expenses', jsonEncode(expenseDetails));
   }
 
-  //новый метод: загружает сохранённые данные при открытии приложения
+  //метод: загружает сохранённые данные при открытии приложения
   Future<void> loadData() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -125,7 +125,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         '$category — ${amount.toStringAsFixed(2)} ₽', //создание строки с числом с 2-мя знаками после запятой
       );
 
-      //новая часть: добавляем название и сумму расхода в отдельный список для диаграммы
+      //часть: добавляем название и сумму расхода в отдельный список для диаграммы
       expenseDetails.add({
         'category': category.trim(),
         'amount': amount,
@@ -139,7 +139,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     await saveData(); //после добавления расхода автоматически сохраняем данные
   }
 
-  //новый метод: собирает расходы с одинаковыми названиями в одну категорию
+  //метод: собирает расходы с одинаковыми названиями в одну категорию
   Map<String, double> getCategoryTotals() {
     Map<String, double> result = {};
 
@@ -169,7 +169,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
     double balance = income - totalExpenses; // pасчёт остатка: остаток = доход - расход
 
-    //новая часть: получаем категории и суммы для диаграммы
+    //часть: получаем категории и суммы для диаграммы
     Map<String, double> categoryTotals = getCategoryTotals();
 
     return Scaffold(
@@ -207,7 +207,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
               ),
               onChanged: (value) {
                 setState(() {});//перерисовка при вводе (динамическое изменение баланса)
-                saveData(); //новая часть: сохраняем доход после его изменения
+                saveData(); //часть: сохраняем доход после его изменения
               },
             ),
 
@@ -250,7 +250,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
               ),
             ),
 
-            //НОВАЯ ЧАСТЬ: диаграмма расходов
+            //ЧАСТЬ: диаграмма расходов
             const SizedBox(height: 25),
 
             const Text(
@@ -376,7 +376,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 style: const TextStyle(fontSize: 16),
               ),
 
-            //новая надпись: сообщает пользователю о сохранении данных
+            //надпись: сообщает пользователю о сохранении данных
             const SizedBox(height: 20),
             const Center(
               child: Text(
@@ -394,7 +394,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   }
 }
 
-//НОВЫЙ КЛАСС: отвечает за рисование круговой диаграммы расходов
+//КЛАСС: отвечает за рисование круговой диаграммы расходов
 class ExpenseChartPainter extends CustomPainter {
   final List<double> values;
   final List<Color> colors;
