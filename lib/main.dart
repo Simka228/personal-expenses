@@ -45,7 +45,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   //список: хранит отдельно название и сумму каждого расхода для построения диаграммы
   List<Map<String, dynamic>> expenseDetails = [];
 
-  //цвета для разных категорий расходов на диаграмме
+  // цвета для разных категорий расходов на диаграмме
   final List<Color> chartColors = [
     Colors.green,
     Colors.blue,
@@ -197,13 +197,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
         centerTitle: true,
       ),
 
-      //InteractiveViewer позволяет увеличивать и перемещать содержимое экрана
-      body: InteractiveViewer(
-        minScale: 1.0, //минимальное увеличение экрана
-        maxScale: 2.5, //максимальное увеличение экрана
-        panEnabled: true, //позволяет перемещать увеличенный экран
-        scaleEnabled: true, //включает приближение и уменьшение двумя пальцами
-        child: SingleChildScrollView(
+      //SingleChildScrollView позволяет прокручивать экран вверх и вниз
+      body: SingleChildScrollView(
           padding: const EdgeInsets.all(16), //отступы 16 со всех сторон
 
           child: Column( //вертикальный список элементов
@@ -431,7 +426,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 }
