@@ -81,6 +81,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
     //преобразование сохранённого текста обратно в список расходов
     List<dynamic> loadedExpenses = jsonDecode(savedExpenses);
 
+    if (!mounted) return; //проверяем, что экран ещё открыт
+
     setState(() {
       incomeController.text = savedIncome;
 
@@ -106,7 +108,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   }
 
   void addExpense() async { //читает ввод из полей:
-    double? amount = double.tryParse(amountController.text); //сумма
+    double? amount = double.tryParse(amountController.text.replaceAll(',', '.')); //сумма
     String category = categoryController.text; //название
 
     if (amount == null || amount <= 0 || category.trim().isEmpty) { //проверка (валидация) // tryParse вернёт null, если введено не число
@@ -139,6 +141,23 @@ class _FinanceScreenState extends State<FinanceScreen> {
     await saveData(); //после добавления расхода автоматически сохраняем данные
   }
 
+  //метод: удаляет выбранный расход из истории и диаграммы
+  Future<void> removeExpense(int index) async {
+    setState(() {
+      //удаляем запись из списка расходов
+      expenseDetails.removeAt(index);
+      expenses.removeAt(index);
+
+      //пересчитываем общую сумму оставшихся расходов
+      totalExpenses = 0;
+      for (var item in expenseDetails) {
+        totalExpenses += (item['amount'] as num).toDouble();
+      }
+    });
+
+    await saveData(); //сохраняем изменения после удаления
+  }
+
   //метод: собирает расходы с одинаковыми названиями в одну категорию
   Map<String, double> getCategoryTotals() {
     Map<String, double> result = {};
@@ -165,7 +184,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   Widget build(BuildContext context) {
     //доход считается 0 0 - если пусто или вписано не число
     double income =
-        double.tryParse(incomeController.text) ?? 0;
+        double.tryParse(incomeController.text.replaceAll(',', '.')) ?? 0;
 
     double balance = income - totalExpenses; // pасчёт остатка: остаток = доход - расход
 
@@ -178,216 +197,239 @@ class _FinanceScreenState extends State<FinanceScreen> {
         centerTitle: true,
       ),
 
-      body: SingleChildScrollView( //позволяет прокручивать, если элементов больше, чем помещается
-        padding: const EdgeInsets.all(16), //отступы 16 со всех сторон
+      //InteractiveViewer позволяет увеличивать и перемещать содержимое экрана
+      body: InteractiveViewer(
+        minScale: 1.0, //минимальное увеличение экрана
+        maxScale: 2.5, //максимальное увеличение экрана
+        panEnabled: true, //позволяет перемещать увеличенный экран
+        scaleEnabled: true, //включает приближение и уменьшение двумя пальцами
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16), //отступы 16 со всех сторон
 
-        child: Column( //вертикальный список элементов
-          crossAxisAlignment: CrossAxisAlignment.start, //выравнивание по левому краю
+          child: Column( //вертикальный список элементов
+            crossAxisAlignment: CrossAxisAlignment.start, //выравнивание по левому краю
 
-          children: [
-            const Text( //заголовок блока
-              'Мой финансовый баланс',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 15),//отступ между элементами
-
-            TextField(
-              controller: incomeController,//связь с полем дохода
-              keyboardType: const TextInputType.numberWithOptions(//клавиатура для копеек
-                decimal: true,
-              ),
-              decoration: const InputDecoration(//внешний вид поля
-                labelText: 'Мой доход (руб.)',
-                border: OutlineInputBorder(),// рамка вокруг поля
-                prefixIcon: Icon(Icons.account_balance_wallet),//иконка кошелька слева
-              ),
-              onChanged: (value) {
-                setState(() {});//перерисовка при вводе (динамическое изменение баланса)
-                saveData(); //часть: сохраняем доход после его изменения
-              },
-            ),
-
-            const SizedBox(height: 20),
-
-            Card( //карточка-сводка с цветным фоном
-              color: Colors.green.shade50,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-
-                child: Column(
-                  children: [
-                    Text(//строка дохода
-                      'Доход: ${income.toStringAsFixed(2)} ₽',
-                      style: const TextStyle(fontSize: 18),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    Text(// строка расходов
-                      'Расходы: ${totalExpenses.toStringAsFixed(2)} ₽',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        color: Colors.red,// цвет строки
-                      ),
-                    ),
-
-                    const Divider(height: 25),//линия-разделитель перед остатком
-
-                    Text(//итоговый остаток
-                      'Остаток: ${balance.toStringAsFixed(2)} ₽',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green,
-                      ),
-                    ),
-                  ],
+            children: [
+              const Text( //заголовок блока
+                'Мой финансовый баланс',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-            ),
 
-            //ЧАСТЬ: диаграмма расходов
-            const SizedBox(height: 25),
+              const SizedBox(height: 15),//отступ между элементами
 
-            const Text(
-              'Диаграмма расходов',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
+              TextField(
+                controller: incomeController,//связь с полем дохода
+                keyboardType: const TextInputType.numberWithOptions(//клавиатура для копеек
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(//внешний вид поля
+                  labelText: 'Мой доход (руб.)',
+                  border: OutlineInputBorder(),// рамка вокруг поля
+                  prefixIcon: Icon(Icons.account_balance_wallet),//иконка кошелька слева
+                ),
+                onChanged: (value) {
+                  setState(() {});//перерисовка при вводе (динамическое изменение баланса)
+                  saveData(); //часть: сохраняем доход после его изменения
+                },
               ),
-            ),
 
-            const SizedBox(height: 15),
+              const SizedBox(height: 20),
 
-            if (categoryTotals.isEmpty)
-              const Text('Добавьте расходы, чтобы увидеть диаграмму'),
+              Card( //карточка-сводка с цветным фоном
+                color: Colors.green.shade50,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
 
-            //если расходы есть, показываем круговую диаграмму
-            if (categoryTotals.isNotEmpty)
-              Column(
-                children: [
-                  SizedBox(
-                    height: 190,
-                    width: 190,
-                    child: CustomPaint(
-                      painter: ExpenseChartPainter(
-                        values: categoryTotals.values.toList(),
-                        colors: chartColors,
+                  child: Column(
+                    children: [
+                      Text(//строка дохода
+                        'Доход: ${income.toStringAsFixed(2)} ₽',
+                        style: const TextStyle(fontSize: 18),
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      Text(// строка расходов
+                        'Расходы: ${totalExpenses.toStringAsFixed(2)} ₽',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          color: Colors.red,// цвет строки
+                        ),
+                      ),
+
+                      const Divider(height: 25),//линия-разделитель перед остатком
+
+                      Text(//итоговый остаток
+                        'Остаток: ${balance.toStringAsFixed(2)} ₽',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              //ЧАСТЬ: диаграмма расходов
+              const SizedBox(height: 25),
+
+              const Text(
+                'Диаграмма расходов',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              if (categoryTotals.isEmpty)
+                const Text('Добавьте расходы, чтобы увидеть диаграмму'),
+
+              //если расходы есть, показываем круговую диаграмму
+              if (categoryTotals.isNotEmpty)
+                Column(
+                  children: [
+                    SizedBox(
+                      height: 190,
+                      width: 190,
+                      child: CustomPaint(
+                        painter: ExpenseChartPainter(
+                          values: categoryTotals.values.toList(),
+                          colors: chartColors,
+                        ),
                       ),
                     ),
-                  ),
 
-                  const SizedBox(height: 15),
+                    const SizedBox(height: 15),
 
-                  //список категорий с цветами и суммами
-                  ...categoryTotals.entries.toList().asMap().entries.map((entry) {
-                    int index = entry.key;
-                    String category = entry.value.key;
-                    double amount = entry.value.value;
+                    //список категорий с цветами и суммами
+                    ...categoryTotals.entries.toList().asMap().entries.map((entry) {
+                      int index = entry.key;
+                      String category = entry.value.key;
+                      double amount = entry.value.value;
 
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 14,
-                            height: 14,
-                            color: chartColors[index % chartColors.length],
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 14,
+                              height: 14,
+                              color: chartColors[index % chartColors.length],
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(category),
+                            ),
+                            Text('${amount.toStringAsFixed(2)} ₽'),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+
+              const SizedBox(height: 25),
+
+              const Text(//заголовок формы добавления
+                'Добавить расход',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              TextField(
+                controller: categoryController,//связь с полем названия расхода
+                decoration: const InputDecoration(
+                  labelText: 'Название расхода',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.shopping_cart),//иконка корзины
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              TextField(
+                controller: amountController, //связь с полем суммы
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true, //цифровая клавиатура с точкой
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Сумма расхода (руб.)',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.money),//иконка денег
+                ),
+              ),
+
+              const SizedBox(height: 15),
+
+              SizedBox(
+                width: double.infinity,//кнопка на всю ширину
+                child: ElevatedButton(
+                  onPressed: addExpense,// действие нажатии
+                  child: const Text('Добавить расход'),
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              const Text(// заголовок
+                'История расходов',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              if (expenses.isEmpty)// если расходов нет
+                const Text('Пока расходов нет'),
+
+              //если расходы есть, показываем каждую запись с кнопкой удаления
+              if (expenses.isNotEmpty)
+                Column(
+                  children: List.generate(expenses.length, (index) {
+                    return Card(
+                      child: ListTile(
+                        title: Text(expenses[index]),
+                        trailing: IconButton(
+                          icon: const Icon(
+                            Icons.delete,
+                            color: Colors.red,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(category),
-                          ),
-                          Text('${amount.toStringAsFixed(2)} ₽'),
-                        ],
+                          //при нажатии удаляем расход из истории и диаграммы
+                          onPressed: () {
+                            removeExpense(index);
+                          },
+                        ),
                       ),
                     );
                   }),
-                ],
-              ),
+                ),
 
-            const SizedBox(height: 25),
-
-            const Text(//заголовок формы добавления
-              'Добавить расход',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            TextField(
-              controller: categoryController,//связь с полем названия расхода
-              decoration: const InputDecoration(
-                labelText: 'Название расхода',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.shopping_cart),//иконка корзины
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            TextField(
-              controller: amountController, //связь с полем суммы
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true, //цифровая клавиатура с точкой
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Сумма расхода (руб.)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.money),//иконка денег
-              ),
-            ),
-
-            const SizedBox(height: 15),
-
-            SizedBox(
-              width: double.infinity,//кнопка на всю ширину
-              child: ElevatedButton(
-                onPressed: addExpense,// действие нажатии
-                child: const Text('Добавить расход'),
-              ),
-            ),
-
-            const SizedBox(height: 25),
-
-            const Text(// заголовок
-              'История расходов',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            if (expenses.isEmpty)// если расходов нет
-              const Text('Пока расходов нет'),
-
-            if (expenses.isNotEmpty)// если расходы есть (добавляются записи через перенос строки)
-              Text(
-                expenses.join('\n'),
-                style: const TextStyle(fontSize: 16),
-              ),
-
-            //надпись: сообщает пользователю о сохранении данных
-            const SizedBox(height: 20),
-            const Center(
-              child: Text(
-                'Данные автоматически сохраняются',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontSize: 13,
+              //надпись: сообщает пользователю о сохранении данных
+              const SizedBox(height: 20),
+              const Center(
+                child: Text(
+                  'Данные автоматически сохраняются',
+                  style: TextStyle(
+                    color: Colors.grey,
+                    fontSize: 13,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
