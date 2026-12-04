@@ -42,7 +42,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
   List<String> expenses = []; //список в котором хранятся названия расходов и их суммы
 
-  //список: хранит отдельно название и сумму каждого расхода для построения диаграммы
+  //список - хранит отдельно название и сумму каждого расхода для построения диаграммы
   List<Map<String, dynamic>> expenseDetails = [];
 
   // цвета для разных категорий расходов на диаграмме
@@ -63,7 +63,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     loadData(); //при запуске приложения загружает ранее сохранённые данные
   }
 
-  //метод: сохраняет доход и все расходы в памяти устройства
+  //сохраняет доход и все расходы в памяти устройства
   Future<void> saveData() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -71,7 +71,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     await prefs.setString('expenses', jsonEncode(expenseDetails));
   }
 
-  //метод: загружает сохранённые данные при открытии приложения
+  //загружает сохранённые данные при открытии приложения
   Future<void> loadData() async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -81,7 +81,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
     //преобразование сохранённого текста обратно в список расходов
     List<dynamic> loadedExpenses = jsonDecode(savedExpenses);
 
-    if (!mounted) return; //проверяем, что экран ещё открыт
+    if (!mounted) return; //проверка, что экран ещё открыт
 
     setState(() {
       incomeController.text = savedIncome;
@@ -90,7 +90,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         return Map<String, dynamic>.from(item);
       }).toList();
 
-      //пересчитываем общую сумму расходов после загрузки
+      //пересчёт общей суммы расходов после загрузки
       totalExpenses = 0;
       expenses = [];
 
@@ -127,7 +127,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         '$category — ${amount.toStringAsFixed(2)} ₽', //создание строки с числом с 2-мя знаками после запятой
       );
 
-      //часть: добавляем название и сумму расхода в отдельный список для диаграммы
+      //добавляем название и сумму расхода в отдельный список для диаграммы
       expenseDetails.add({
         'category': category.trim(),
         'amount': amount,
@@ -138,27 +138,27 @@ class _FinanceScreenState extends State<FinanceScreen> {
       categoryController.clear();
     });
 
-    await saveData(); //после добавления расхода автоматически сохраняем данные
+    await saveData(); //после добавления расхода автоматически сохраняет данные
   }
 
-  //метод: удаляет выбранный расход из истории и диаграммы
+  //удаляет выбранный расход из истории и диаграммы
   Future<void> removeExpense(int index) async {
     setState(() {
-      //удаляем запись из списка расходов
+      //удаление записи из списка расходов
       expenseDetails.removeAt(index);
       expenses.removeAt(index);
 
-      //пересчитываем общую сумму оставшихся расходов
+      //пересчёт общей сумму оставшихся расходов
       totalExpenses = 0;
       for (var item in expenseDetails) {
         totalExpenses += (item['amount'] as num).toDouble();
       }
     });
 
-    await saveData(); //сохраняем изменения после удаления
+    await saveData(); //сохранение изменений после удаления
   }
 
-  //метод: собирает расходы с одинаковыми названиями в одну категорию
+  //метод который собирает расходы с одинаковыми названиями в одну категорию
   Map<String, double> getCategoryTotals() {
     Map<String, double> result = {};
 
@@ -182,13 +182,13 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
   @override
   Widget build(BuildContext context) {
-    //доход считается 0 0 - если пусто или вписано не число
+    //доход считается "0" - если пусто или вписано не число
     double income =
         double.tryParse(incomeController.text.replaceAll(',', '.')) ?? 0;
 
     double balance = income - totalExpenses; // pасчёт остатка: остаток = доход - расход
 
-    //часть: получаем категории и суммы для диаграммы
+    //получение категории и суммы для диаграммы
     Map<String, double> categoryTotals = getCategoryTotals();
 
     return Scaffold(
@@ -227,7 +227,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 ),
                 onChanged: (value) {
                   setState(() {});//перерисовка при вводе (динамическое изменение баланса)
-                  saveData(); //часть: сохраняем доход после его изменения
+                  saveData(); //сохраняет доход после его изменения
                 },
               ),
 
@@ -270,7 +270,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 ),
               ),
 
-              //ЧАСТЬ: диаграмма расходов
+              //диаграмма расходов
               const SizedBox(height: 25),
 
               const Text(
@@ -286,7 +286,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
               if (categoryTotals.isEmpty)
                 const Text('Добавьте расходы, чтобы увидеть диаграмму'),
 
-              //если расходы есть, показываем круговую диаграмму
+              //если расходы есть, отображает круговую диаграмму
               if (categoryTotals.isNotEmpty)
                 Column(
                   children: [
@@ -361,7 +361,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Сумма расхода (руб.)',
                   border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.money),//иконка денег
+                  prefixIcon: Icon(Icons.money),//иконка ДЕНЕГ
                 ),
               ),
 
@@ -390,7 +390,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
               if (expenses.isEmpty)// если расходов нет
                 const Text('Пока расходов нет'),
 
-              //если расходы есть, показываем каждую запись с кнопкой удаления
+              //если расходы есть, показывает каждую запись с кнопкой удаления
               if (expenses.isNotEmpty)
                 Column(
                   children: List.generate(expenses.length, (index) {
@@ -402,7 +402,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                             Icons.delete,
                             color: Colors.red,
                           ),
-                          //при нажатии удаляем расход из истории и диаграммы
+                          //при нажатии удаляется расход из истории и диаграммы
                           onPressed: () {
                             removeExpense(index);
                           },
@@ -412,7 +412,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                   }),
                 ),
 
-              //надпись: сообщает пользователю о сохранении данных
+              //надпись сообщающая пользователю о сохранении данных
               const SizedBox(height: 20),
               const Center(
                 child: Text(
@@ -430,7 +430,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
   }
 }
 
-//КЛАСС: отвечает за рисование круговой диаграммы расходов
+//класс отвечающий за рисование круговой диаграммы расходов
 class ExpenseChartPainter extends CustomPainter {
   final List<double> values;
   final List<Color> colors;
@@ -449,7 +449,7 @@ class ExpenseChartPainter extends CustomPainter {
     double startAngle = -math.pi / 2;
     double radius = math.min(size.width, size.height) / 2;
 
-    //рисуем отдельный цветной сектор для каждой категории расходов
+    //отдельный цветной сектор для каждой категории расходов
     for (int i = 0; i < values.length; i++) {
       double sweepAngle = values[i] / total * 2 * math.pi;
 
