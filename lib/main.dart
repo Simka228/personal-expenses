@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart'; //подключение библиотеки Flutter Material (позволяет использовать эл-ты интерфейса)
+import 'package:shared_preferences/shared_preferences.dart'; //новая библиотека для сохранения данных
+import 'dart:convert'; //новая библиотека для преобразования данных в текст и обратно
+import 'dart:math' as math; //новая библиотека для математических расчётов диаграммы
 
 void main() { //точка входа в приложение: создаёт и запускает корневой виджет MyApp
   runApp(const MyApp()); //запуск приложения
@@ -13,7 +16,7 @@ class MyApp extends StatelessWidget { //отвечает за общие нас�
       debugShowCheckedModeBanner: false,
       title: 'Мои финансы', //название (имя) приложения
       theme: ThemeData( //общий стиль (цвет)
-        primarySwatch: Colors.green, 
+        primarySwatch: Colors.green,
       ),
       home: const FinanceScreen(), //стартовый экран
     );
@@ -26,6 +29,7 @@ class FinanceScreen extends StatefulWidget { //основной экран пр�
   @override
   State<FinanceScreen> createState() => _FinanceScreenState();
 }
+
 //класс для расчёта
 class _FinanceScreenState extends State<FinanceScreen> {
   final TextEditingController incomeController = TextEditingController(); // доход
@@ -38,8 +42,71 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
   List<String> expenses = []; //список в котором хранятся названия расходов и их суммы
 
-  void addExpense() { //читаем ввод из полей: 
-    double? amount = double.tryParse(amountController.text); //сумма 
+  //новый список: хранит отдельно название и сумму каждого расхода для построения диаграммы
+  List<Map<String, dynamic>> expenseDetails = [];
+
+  //цвета для разных категорий расходов на диаграмме
+  final List<Color> chartColors = [
+    Colors.green,
+    Colors.blue,
+    Colors.orange,
+    Colors.red,
+    Colors.purple,
+    Colors.teal,
+    Colors.pink,
+    Colors.amber,
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    loadData(); //при запуске приложения загружает ранее сохранённые данные
+  }
+
+  //новый метод: сохраняет доход и все расходы в памяти устройства
+  Future<void> saveData() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString('income', incomeController.text);
+    await prefs.setString('expenses', jsonEncode(expenseDetails));
+  }
+
+  //новый метод: загружает сохранённые данные при открытии приложения
+  Future<void> loadData() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    String savedIncome = prefs.getString('income') ?? '';
+    String savedExpenses = prefs.getString('expenses') ?? '[]';
+
+    //преобразование сохранённого текста обратно в список расходов
+    List<dynamic> loadedExpenses = jsonDecode(savedExpenses);
+
+    setState(() {
+      incomeController.text = savedIncome;
+
+      expenseDetails = loadedExpenses.map((item) {
+        return Map<String, dynamic>.from(item);
+      }).toList();
+
+      //пересчитываем общую сумму расходов после загрузки
+      totalExpenses = 0;
+      expenses = [];
+
+      for (var item in expenseDetails) {
+        String category = item['category'];
+        double amount = (item['amount'] as num).toDouble();
+
+        totalExpenses += amount;
+
+        expenses.add(
+          '$category — ${amount.toStringAsFixed(2)} ₽',
+        );
+      }
+    });
+  }
+
+  void addExpense() async { //читает ввод из полей:
+    double? amount = double.tryParse(amountController.text); //сумма
     String category = categoryController.text; //название
 
     if (amount == null || amount <= 0 || category.trim().isEmpty) { //проверка (валидация) // tryParse вернёт null, если введено не число
@@ -55,12 +122,35 @@ class _FinanceScreenState extends State<FinanceScreen> {
       totalExpenses = totalExpenses + amount; // сообщает Flutter, что данные изменились и экран необходимо обновить
 
       expenses.add(
-        '$category — ${amount.toStringAsFixed(2)} ₽', //создание строки с числом с 2-мя знаками после запятой 
+        '$category — ${amount.toStringAsFixed(2)} ₽', //создание строки с числом с 2-мя знаками после запятой
       );
+
+      //новая часть: добавляем название и сумму расхода в отдельный список для диаграммы
+      expenseDetails.add({
+        'category': category.trim(),
+        'amount': amount,
+      });
+
       //очищение полей суммы и названия для ввода следующего расхода
-      amountController.clear(); 
-      categoryController.clear(); 
+      amountController.clear();
+      categoryController.clear();
     });
+
+    await saveData(); //после добавления расхода автоматически сохраняем данные
+  }
+
+  //новый метод: собирает расходы с одинаковыми названиями в одну категорию
+  Map<String, double> getCategoryTotals() {
+    Map<String, double> result = {};
+
+    for (var item in expenseDetails) {
+      String category = item['category'];
+      double amount = (item['amount'] as num).toDouble();
+
+      result[category] = (result[category] ?? 0) + amount;
+    }
+
+    return result;
   }
 
   @override
@@ -78,6 +168,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
         double.tryParse(incomeController.text) ?? 0;
 
     double balance = income - totalExpenses; // pасчёт остатка: остаток = доход - расход
+
+    //новая часть: получаем категории и суммы для диаграммы
+    Map<String, double> categoryTotals = getCategoryTotals();
 
     return Scaffold(
       appBar: AppBar( //верхняя панель с заголовком по центру
@@ -109,11 +202,12 @@ class _FinanceScreenState extends State<FinanceScreen> {
               ),
               decoration: const InputDecoration(//внешний вид поля
                 labelText: 'Мой доход (руб.)',
-                border: OutlineInputBorder(),// рамка вокруг поля 
+                border: OutlineInputBorder(),// рамка вокруг поля
                 prefixIcon: Icon(Icons.account_balance_wallet),//иконка кошелька слева
               ),
               onChanged: (value) {
                 setState(() {});//перерисовка при вводе (динамическое изменение баланса)
+                saveData(); //новая часть: сохраняем доход после его изменения
               },
             ),
 
@@ -133,7 +227,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
                     const SizedBox(height: 10),
 
-                    Text(// строка расходов 
+                    Text(// строка расходов
                       'Расходы: ${totalExpenses.toStringAsFixed(2)} ₽',
                       style: const TextStyle(
                         fontSize: 18,
@@ -155,6 +249,66 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 ),
               ),
             ),
+
+            //НОВАЯ ЧАСТЬ: диаграмма расходов
+            const SizedBox(height: 25),
+
+            const Text(
+              'Диаграмма расходов',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            if (categoryTotals.isEmpty)
+              const Text('Добавьте расходы, чтобы увидеть диаграмму'),
+
+            //если расходы есть, показываем круговую диаграмму
+            if (categoryTotals.isNotEmpty)
+              Column(
+                children: [
+                  SizedBox(
+                    height: 190,
+                    width: 190,
+                    child: CustomPaint(
+                      painter: ExpenseChartPainter(
+                        values: categoryTotals.values.toList(),
+                        colors: chartColors,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 15),
+
+                  //список категорий с цветами и суммами
+                  ...categoryTotals.entries.toList().asMap().entries.map((entry) {
+                    int index = entry.key;
+                    String category = entry.value.key;
+                    double amount = entry.value.value;
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 14,
+                            height: 14,
+                            color: chartColors[index % chartColors.length],
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(category),
+                          ),
+                          Text('${amount.toStringAsFixed(2)} ₽'),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
 
             const SizedBox(height: 25),
 
@@ -196,7 +350,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
             SizedBox(
               width: double.infinity,//кнопка на всю ширину
               child: ElevatedButton(
-                onPressed: addExpense,// действие нажатии 
+                onPressed: addExpense,// действие нажатии
                 child: const Text('Добавить расход'),
               ),
             ),
@@ -221,9 +375,70 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 expenses.join('\n'),
                 style: const TextStyle(fontSize: 16),
               ),
+
+            //новая надпись: сообщает пользователю о сохранении данных
+            const SizedBox(height: 20),
+            const Center(
+              child: Text(
+                'Данные автоматически сохраняются',
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontSize: 13,
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
+  }
+}
+
+//НОВЫЙ КЛАСС: отвечает за рисование круговой диаграммы расходов
+class ExpenseChartPainter extends CustomPainter {
+  final List<double> values;
+  final List<Color> colors;
+
+  ExpenseChartPainter({
+    required this.values,
+    required this.colors,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    double total = values.fold(0, (sum, item) => sum + item);
+
+    if (total == 0) return;
+
+    double startAngle = -math.pi / 2;
+    double radius = math.min(size.width, size.height) / 2;
+
+    //рисуем отдельный цветной сектор для каждой категории расходов
+    for (int i = 0; i < values.length; i++) {
+      double sweepAngle = values[i] / total * 2 * math.pi;
+
+      final paint = Paint()
+        ..color = colors[i % colors.length]
+        ..style = PaintingStyle.fill;
+
+      canvas.drawArc(
+        Rect.fromCircle(
+          center: Offset(size.width / 2, size.height / 2),
+          radius: radius,
+        ),
+        startAngle,
+        sweepAngle,
+        true,
+        paint,
+      );
+
+      startAngle += sweepAngle;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ExpenseChartPainter oldDelegate) {
+    return oldDelegate.values != values ||
+        oldDelegate.colors != colors;
   }
 }
