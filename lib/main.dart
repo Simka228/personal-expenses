@@ -225,9 +225,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
                   border: OutlineInputBorder(),// рамка вокруг поля
                   prefixIcon: Icon(Icons.account_balance_wallet),//иконка кошелька слева
                 ),
-                onChanged: (value) {
+                onChanged: (value) async {
                   setState(() {});//перерисовка при вводе (динамическое изменение баланса)
-                  saveData(); //сохраняет доход после его изменения
+                  await saveData(); //сохраняет доход после его изменения
                 },
               ),
 
